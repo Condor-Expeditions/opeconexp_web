@@ -48,7 +48,7 @@ export const siteConfig: SiteConfig = {
 			annualLicense: "95876",
 		},
 		address: "Gran Colombia 1-82 y Manuel Vega, Cuenca, Azuay, Ecuador",
-		scheduleWeekdays: "Lunes a Domingo de 08:00h a 18:00h",
+		scheduleWeekdays: "Lunes a Domingo de 08:00h a 20:00h",
 		scheduleWeekends: "Fines de semana: salidas programadas",
 		whatsApp:
 			"https://wa.me/593995900614?text=Hola,%20me%20gustaría%20saber%20más%20sobre%20Condor%20Expeditions",

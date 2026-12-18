@@ -20,9 +20,15 @@ export default defineConfig({
     },
     vite: {
         plugins: [tailwindcss()],
-        // Prebundle gallery and carousel dependencies before serving any route.
+        // Prebundle gallery, carousel, and interactive map dependencies before serving any route.
         optimizeDeps: {
-            include: ["photoswipe", "photoswipe/lightbox", "embla-carousel", "embla-carousel-fade"],
+            include: [
+                "photoswipe",
+                "photoswipe/lightbox",
+                "embla-carousel",
+                "embla-carousel-fade",
+                "mapbox-gl",
+            ],
         },
     },
 });
