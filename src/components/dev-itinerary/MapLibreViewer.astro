@@ -1,0 +1,700 @@
+---
+import type { DemoStop } from "@/data/tours/demo-interactive-itinerary";
+import "mapbox-gl/dist/mapbox-gl.css";
+
+interface Props {
+	stops: (DemoStop & { photoUrl: string })[];
+	routeCoordinates: [number, number][];
+	stopIndices: number[];
+}
+
+const { stops, routeCoordinates, stopIndices } = Astro.props;
+const mapboxToken = import.meta.env.PUBLIC_MAPBOX_TOKEN || "";
+---
+
+<div class="maplibre-viewer-shell relative w-full min-h-[680px] md:min-h-0 md:h-[640px] rounded-xl overflow-hidden shadow-lg border border-gray-200 bg-white flex flex-col md:flex-row" id="maplibre-widget">
+	<!-- Vista del Mapa 3D / WebGL -->
+	<div class="relative flex-none h-[360px] md:flex-1 md:h-full w-full bg-gray-100">
+		<div class="h-full w-full" id="maplibre-map"></div>
+		<!-- Overlay badge de estado -->
+		<div class="absolute top-4 left-4 z-20 flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/95 backdrop-blur-md text-xs font-medium text-black border border-gray-200 shadow-lg pointer-events-none">
+			<span class="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
+			<span>Recorrido 3D · Cajas al Descubierto</span>
+		</div>
+
+		<!-- Control de Vuelo / Reproductor -->
+		<div class="absolute bottom-4 left-4 right-4 md:right-auto md:left-4 z-20 p-3 rounded-xl bg-white/95 backdrop-blur-md border border-gray-200 shadow-xl flex items-center gap-2">
+			<button
+				type="button"
+				id="ml-btn-play"
+				class="flex items-center gap-2 min-h-11 px-3.5 py-2 rounded-lg bg-primary hover:bg-primary/90 text-white font-bold text-xs transition cursor-pointer"
+				title="Iniciar simulación automática"
+				aria-label="Iniciar simulación del viaje"
+			>
+				<svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+				<span id="ml-play-text">Simular Viaje</span>
+			</button>
+
+			<button
+				type="button"
+				id="ml-btn-prev"
+				class="min-h-11 min-w-11 rounded-lg border border-gray-200 bg-white text-black transition hover:bg-gray-100 cursor-pointer"
+				title="Parada anterior"
+				aria-label="Ir a la parada anterior"
+			>
+				<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+			</button>
+
+			<span id="ml-step-indicator" class="text-xs font-mono font-bold text-primary px-2 min-w-[60px] text-center" aria-live="polite">
+				01 / 0{stops.length}
+			</span>
+
+			<button
+				type="button"
+				id="ml-btn-next"
+				class="min-h-11 min-w-11 rounded-lg border border-gray-200 bg-white text-black transition hover:bg-gray-100 cursor-pointer"
+				title="Siguiente parada"
+				aria-label="Ir a la siguiente parada"
+			>
+				<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+			</button>
+
+			<div class="hidden sm:flex items-center gap-1.5 ml-2 border-l border-gray-200 pl-3">
+				<label for="ml-speed" class="text-[10px] uppercase tracking-wider text-gray-600">Velocidad</label>
+				<select id="ml-speed" class="min-h-11 bg-white text-black text-xs rounded px-2 border border-gray-300 cursor-pointer">
+					<option value="4000">Normal</option>
+					<option value="2200">Rápida</option>
+					<option value="6500">Lenta</option>
+				</select>
+			</div>
+		</div>
+	</div>
+
+	<!-- Panel Lateral de Información y Foto de la parada activa -->
+	<aside class="w-full md:w-[390px] min-h-[320px] md:h-full bg-white text-black flex flex-col border-t md:border-t-0 md:border-l border-gray-200 z-20 overflow-hidden">
+		<!-- Tarjeta Principal de la parada activa -->
+		<div id="ml-active-card" class="p-5 flex-1 flex flex-col justify-between overflow-y-auto">
+			<div>
+				<div class="relative w-full h-44 rounded-xl overflow-hidden mb-4 bg-gray-100 border border-gray-200">
+					<img
+						id="ml-card-image"
+						src={stops[0].photoUrl}
+						alt={stops[0].photoAlt}
+						class="w-full h-full object-cover transition-opacity duration-200"
+					/>
+					<div class="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent"></div>
+					<div class="absolute bottom-2.5 left-3 right-3 flex items-center justify-between">
+						<span id="ml-card-badge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-primary text-white shadow">
+							{stops[0].badge}
+						</span>
+						<span id="ml-card-alt" class="text-[11px] font-mono text-white bg-black/75 px-2.5 py-1 rounded-full border border-white/30">
+							{stops[0].altitude}
+						</span>
+					</div>
+				</div>
+
+				<div class="flex items-center gap-2 mb-1.5 text-xs text-primary font-mono">
+					<span id="ml-card-number">Parada 01</span>
+					<span>•</span>
+					<span id="ml-card-duration">{stops[0].duration}</span>
+				</div>
+
+				<h3 id="ml-card-title" class="text-lg font-medium text-black leading-snug mb-1 font-sans">
+					{stops[0].title}
+				</h3>
+				<p id="ml-card-subtitle" class="text-xs text-gray-600 font-medium mb-3">
+					{stops[0].subtitle}
+				</p>
+				<p id="ml-card-desc" class="text-xs text-gray-700 leading-relaxed">
+					{stops[0].description}
+				</p>
+			</div>
+		</div>
+
+		<!-- Lista de Waypoints para clic rápido -->
+		<div class="p-3 bg-gray-50 border-t border-gray-200">
+			<div class="text-[11px] uppercase tracking-wider text-gray-600 font-mono mb-2 flex justify-between">
+				<span>Seleccionar Parada</span>
+				<span>{stops.length} Puntos</span>
+			</div>
+			<div class="grid grid-cols-4 sm:grid-cols-7 gap-2" id="ml-stops-pills">
+				{stops.map((stop, i) => (
+					<button
+						type="button"
+						data-step-index={i}
+						title={stop.title}
+						aria-label={`Ir a la parada ${i + 1}: ${stop.title}`}
+						class={`min-h-11 rounded text-xs font-mono transition text-center cursor-pointer ${
+							i === 0
+								? "bg-primary text-white font-bold shadow-sm"
+								: "border border-gray-300 bg-white text-gray-700 hover:bg-gray-100"
+						}`}
+					>
+						0{i + 1}
+					</button>
+				))}
+			</div>
+		</div>
+	</aside>
+</div>
+
+<script is:inline define:vars={{ stops, routeCoordinates, stopIndices, mapboxToken }}>
+	(function () {
+		window.__DEV_MAPLIBRE_DATA__ = { stops, routeCoordinates, stopIndices, mapboxToken };
+
+		let currentIndex = 0;
+		let isPlaying = false;
+		let playTimer = null;
+		let speed = 4000;
+
+		const cardImage = document.getElementById("ml-card-image");
+		const cardBadge = document.getElementById("ml-card-badge");
+		const cardAlt = document.getElementById("ml-card-alt");
+		const cardNumber = document.getElementById("ml-card-number");
+		const cardDuration = document.getElementById("ml-card-duration");
+		const cardTitle = document.getElementById("ml-card-title");
+		const cardSubtitle = document.getElementById("ml-card-subtitle");
+		const cardDesc = document.getElementById("ml-card-desc");
+		const stepIndicator = document.getElementById("ml-step-indicator");
+		const btnPlay = document.getElementById("ml-btn-play");
+		const playText = document.getElementById("ml-play-text");
+		const btnPrev = document.getElementById("ml-btn-prev");
+		const btnNext = document.getElementById("ml-btn-next");
+		const speedSelect = document.getElementById("ml-speed");
+		const pills = document.querySelectorAll("#ml-stops-pills button");
+
+		function updateUI(index) {
+			const stop = stops[index];
+			if (!stop) return;
+
+			if (cardImage) {
+				cardImage.style.opacity = "0.2";
+				setTimeout(function () {
+					cardImage.src = stop.photoUrl;
+					cardImage.alt = stop.photoAlt;
+					cardImage.style.opacity = "1";
+				}, 100);
+			}
+
+			if (cardBadge) cardBadge.textContent = stop.badge;
+			if (cardAlt) cardAlt.textContent = stop.altitude;
+			if (cardNumber) cardNumber.textContent = "Parada 0" + (index + 1);
+			if (cardDuration) cardDuration.textContent = stop.duration;
+			if (cardTitle) cardTitle.textContent = stop.title;
+			if (cardSubtitle) cardSubtitle.textContent = stop.subtitle;
+			if (cardDesc) cardDesc.textContent = stop.description;
+			if (stepIndicator) stepIndicator.textContent = "0" + (index + 1) + " / 0" + stops.length;
+
+			pills.forEach(function (pill, i) {
+				if (i === index) {
+					pill.className = "min-h-11 rounded text-xs font-mono font-bold bg-primary text-white text-center shadow-sm cursor-pointer";
+				} else {
+					pill.className = "min-h-11 rounded text-xs font-mono border border-gray-300 bg-white text-gray-700 hover:bg-gray-100 text-center cursor-pointer";
+				}
+				pill.setAttribute("aria-current", i === index ? "step" : "false");
+			});
+		}
+
+		function goToStop(index) {
+			currentIndex = index;
+			updateUI(index);
+			if (typeof window.__mlFlyToStop === "function") {
+				window.__mlFlyToStop(index);
+			}
+		}
+
+		window.__mlSelectStopFromMap = function (index) {
+			stopPlay();
+			goToStop(index);
+		};
+
+		function stopPlay() {
+			isPlaying = false;
+			if (playTimer) clearTimeout(playTimer);
+			if (playText) playText.textContent = "Simular Viaje";
+			if (btnPlay) {
+				btnPlay.classList.remove("bg-black", "hover:bg-gray-800");
+				btnPlay.classList.add("bg-primary", "hover:bg-primary/90");
+			}
+		}
+
+		function scheduleNext() {
+			if (!isPlaying) return;
+			playTimer = setTimeout(function () {
+				if (!isPlaying) return;
+				const next = (currentIndex + 1) % stops.length;
+				goToStop(next);
+				scheduleNext();
+			}, speed);
+		}
+
+		function togglePlay() {
+			isPlaying = !isPlaying;
+			if (isPlaying) {
+				if (playText) playText.textContent = "Pausar";
+				if (btnPlay) {
+					btnPlay.classList.remove("bg-primary", "hover:bg-primary/90");
+					btnPlay.classList.add("bg-black", "hover:bg-gray-800");
+				}
+				const next = (currentIndex + 1) % stops.length;
+				goToStop(next);
+				scheduleNext();
+			} else {
+				stopPlay();
+			}
+		}
+
+		if (btnPlay) btnPlay.addEventListener("click", togglePlay);
+		if (btnPrev) {
+			btnPrev.addEventListener("click", function () {
+				stopPlay();
+				const prev = currentIndex === 0 ? stops.length - 1 : currentIndex - 1;
+				goToStop(prev);
+			});
+		}
+		if (btnNext) {
+			btnNext.addEventListener("click", function () {
+				stopPlay();
+				const next = (currentIndex + 1) % stops.length;
+				goToStop(next);
+			});
+		}
+		if (speedSelect) {
+			speedSelect.addEventListener("change", function (e) {
+				speed = parseInt(e.target.value, 10) || 4000;
+			});
+		}
+		pills.forEach(function (pill) {
+			pill.addEventListener("click", function () {
+				stopPlay();
+				const idx = parseInt(pill.getAttribute("data-step-index") || "0", 10);
+				goToStop(idx);
+			});
+		});
+
+	})();
+</script>
+
+<script>
+	import mapboxgl from "mapbox-gl";
+
+	interface DemoStop {
+		id: string;
+		stepNumber: number;
+		title: string;
+		subtitle: string;
+		duration: string;
+		altitude: string;
+		badge: string;
+		description: string;
+		coordinates: [number, number];
+		pitch: number;
+		bearing: number;
+		zoom: number;
+		photoUrl: string;
+		photoAlt: string;
+	}
+
+	type WindowWithML = Window & {
+		__DEV_MAPLIBRE_DATA__?: {
+			stops: DemoStop[];
+			routeCoordinates: [number, number][];
+			stopIndices: number[];
+			mapboxToken?: string;
+		};
+		__mlFlyToStop?: (index: number) => void;
+		__mlSelectStopFromMap?: (index: number) => void;
+	};
+
+	let mapInstance: mapboxgl.Map | null = null;
+	const markers: mapboxgl.Marker[] = [];
+	let vehicleMarker: mapboxgl.Marker | null = null;
+	let currentVehicleRoadIdx = 0;
+	let vehicleAnimId: number | null = null;
+
+	function createVehicleElement(): HTMLElement {
+		const el = document.createElement("div");
+		el.className = "tour-vehicle-marker pointer-events-none";
+		el.style.width = "44px";
+		el.style.height = "44px";
+		el.style.position = "relative";
+		el.style.display = "flex";
+		el.style.alignItems = "center";
+		el.style.justifyContent = "center";
+
+		el.innerHTML = `
+			<div style="position: absolute; width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle, rgba(245,158,11,0.5) 0%, rgba(245,158,11,0) 70%);"></div>
+			<div class="vehicle-sprite" style="position: relative; width: 22px; height: 38px; transform-origin: center center; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.7));">
+				<!-- Haz de luz de faros delanteros -->
+				<div style="position: absolute; top: -14px; left: 50%; transform: translateX(-50%); width: 26px; height: 18px; background: linear-gradient(to top, rgba(254,240,138,0.75), rgba(254,240,138,0)); clip-path: polygon(30% 100%, 70% 100%, 100% 0%, 0% 0%); pointer-events: none;"></div>
+				<!-- Carrocería Van de Turismo -->
+				<svg viewBox="0 0 44 76" width="22" height="38" style="display: block;">
+					<rect x="5" y="6" width="34" height="64" rx="8" fill="#0f172a" opacity="0.3"/>
+					<rect x="6" y="5" width="32" height="64" rx="8" fill="#ffffff" stroke="#db0d00" stroke-width="2.2"/>
+					<!-- Parabrisas -->
+					<path d="M 11 19 L 33 19 L 31 10 L 13 10 Z" fill="#0f172a"/>
+					<!-- Techo panorámico con rejilla de viaje -->
+					<rect x="11" y="23" width="22" height="33" rx="3" fill="#334155" stroke="#475569" stroke-width="1.2"/>
+					<line x1="11" y1="31" x2="33" y2="31" stroke="#64748b" stroke-width="1.2"/>
+					<line x1="11" y1="40" x2="33" y2="40" stroke="#64748b" stroke-width="1.2"/>
+					<line x1="11" y1="49" x2="33" y2="49" stroke="#64748b" stroke-width="1.2"/>
+					<!-- Ventanas laterales -->
+					<rect x="7.5" y="22" width="2" height="35" rx="1" fill="#0f172a"/>
+					<rect x="34.5" y="22" width="2" height="35" rx="1" fill="#0f172a"/>
+					<!-- Faros delanteros -->
+					<circle cx="10" cy="6" r="2.5" fill="#fef08a"/>
+					<circle cx="34" cy="6" r="2.5" fill="#fef08a"/>
+					<!-- Luces traseras -->
+					<rect x="8" y="67" width="4" height="2" rx="1" fill="#ef4444"/>
+					<rect x="32" y="67" width="4" height="2" rx="1" fill="#ef4444"/>
+				</svg>
+			</div>
+		`;
+		return el;
+	}
+
+	function computeBearing(p1: [number, number], p2: [number, number]): number {
+		const lng1 = (p1[0] * Math.PI) / 180;
+		const lat1 = (p1[1] * Math.PI) / 180;
+		const lng2 = (p2[0] * Math.PI) / 180;
+		const lat2 = (p2[1] * Math.PI) / 180;
+		const dLng = lng2 - lng1;
+		const y = Math.sin(dLng) * Math.cos(lat2);
+		const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
+		const brng = (Math.atan2(y, x) * 180) / Math.PI;
+		return (brng + 360) % 360;
+	}
+
+	function initMapLibre() {
+		const container = document.getElementById("maplibre-map");
+		if (!container) return;
+
+		if (mapInstance) {
+			mapInstance.resize();
+			return;
+		}
+
+		if (container.offsetParent === null) {
+			return;
+		}
+
+		const win = window as unknown as WindowWithML;
+		const data = win.__DEV_MAPLIBRE_DATA__;
+		if (!data) return;
+
+		const { stops, routeCoordinates, stopIndices, mapboxToken } = data;
+
+		// Configurar accessToken nativo de Mapbox
+		if (mapboxToken) {
+			mapboxgl.accessToken = mapboxToken;
+		}
+
+		const mapStyle = mapboxToken
+			? "mapbox://styles/mapbox/outdoors-v12"
+			: {
+					version: 8 as const,
+					sources: {
+						"osm-tiles": {
+							type: "raster" as const,
+							tiles: [
+								"https://a.tile.openstreetmap.org/{z}/{x}/{y}.png",
+								"https://b.tile.openstreetmap.org/{z}/{x}/{y}.png",
+								"https://c.tile.openstreetmap.org/{z}/{x}/{y}.png",
+							],
+							tileSize: 256,
+							attribution: "&copy; OpenStreetMap contributors",
+						},
+					},
+					layers: [
+						{
+							id: "osm-layer",
+							type: "raster" as const,
+							source: "osm-tiles",
+							minzoom: 0,
+							maxzoom: 19,
+						},
+					],
+			  };
+
+		const map = new mapboxgl.Map({
+			container: "maplibre-map",
+			style: mapStyle,
+			center: stops[0].coordinates,
+			zoom: stops[0].zoom,
+			pitch: stops[0].pitch,
+			bearing: stops[0].bearing,
+			attributionControl: false,
+		});
+
+		mapInstance = map;
+		map.addControl(new mapboxgl.NavigationControl({ showCompass: true, visualizePitch: true }), "top-right");
+		map.addControl(new mapboxgl.AttributionControl({ compact: true }), "bottom-right");
+
+		map.on("load", () => {
+			// 1. CARRETERA COMPLETA DE FONDO (Circuito completo de ida y retorno por la vía Cuenca - El Cajas)
+			map.addSource("route-base-line", {
+				type: "geojson",
+				data: {
+					type: "Feature",
+					properties: {},
+					geometry: {
+						type: "LineString",
+						coordinates: routeCoordinates,
+					},
+				},
+			});
+
+			// Casing oscuro de la carretera completa
+			map.addLayer({
+				id: "route-base-casing",
+				type: "line",
+				source: "route-base-line",
+				layout: { "line-join": "round", "line-cap": "round" },
+				paint: { "line-color": "#1c1917", "line-width": 6, "line-opacity": 0.4 },
+			});
+
+			// Línea de la carretera de ida y vuelta
+			map.addLayer({
+				id: "route-base-path",
+				type: "line",
+				source: "route-base-line",
+				layout: { "line-join": "round", "line-cap": "round" },
+				paint: {
+					"line-color": "#78716c",
+					"line-width": 3,
+					"line-opacity": 0.45,
+					"line-dasharray": [3, 2],
+				},
+			});
+
+			// 2. TRAYECTO ACTIVO PROGRESIVO (Sigue la carretera hasta la parada actual)
+			const initialTargetIdx = stopIndices[0] ?? 0;
+			const initialActiveCoords = routeCoordinates.slice(0, Math.max(2, initialTargetIdx + 1));
+
+			map.addSource("route-active-line", {
+				type: "geojson",
+				data: {
+					type: "Feature",
+					properties: {},
+					geometry: {
+						type: "LineString",
+						coordinates: initialActiveCoords,
+					},
+				},
+			});
+
+			// Resplandor de la ruta activa
+			map.addLayer({
+				id: "route-active-glow",
+				type: "line",
+				source: "route-active-line",
+				layout: { "line-join": "round", "line-cap": "round" },
+				paint: {
+					"line-color": "#db0d00",
+					"line-width": 10,
+					"line-opacity": 0.35,
+					"line-blur": 3,
+				},
+			});
+
+			// Casing nítido de la ruta activa
+			map.addLayer({
+				id: "route-active-casing",
+				type: "line",
+				source: "route-active-line",
+				layout: { "line-join": "round", "line-cap": "round" },
+				paint: {
+					"line-color": "#0c0a09",
+					"line-width": 7,
+					"line-opacity": 0.8,
+				},
+			});
+
+			// Línea dorada viva que recorre la carretera
+			map.addLayer({
+				id: "route-active-main",
+				type: "line",
+				source: "route-active-line",
+				layout: { "line-join": "round", "line-cap": "round" },
+				paint: {
+					"line-color": "#db0d00",
+					"line-width": 4.5,
+					"line-opacity": 1,
+				},
+			});
+
+			// 3. VEHÍCULO TURÍSTICO EN LA CARRETERA
+			const vehicleEl = createVehicleElement();
+			const initVehicleCoord = routeCoordinates[initialTargetIdx] || stops[0].coordinates;
+			vehicleMarker = new mapboxgl.Marker({ element: vehicleEl, rotationAlignment: "map" })
+				.setLngLat(initVehicleCoord)
+				.addTo(map);
+
+			if (routeCoordinates.length > 1) {
+				const initBearing = computeBearing(routeCoordinates[0], routeCoordinates[1]);
+				const sprite = vehicleEl.querySelector(".vehicle-sprite") as HTMLElement | null;
+				if (sprite) sprite.style.transform = `rotate(${initBearing}deg)`;
+			}
+
+			stops.forEach((stop, i) => {
+				const el = document.createElement("button");
+				el.type = "button";
+				el.className = `ml-marker-node w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shadow-lg transition-transform duration-300 cursor-pointer ${
+					i === 0
+						? "bg-primary text-white scale-125 ring-4 ring-red-600/25 z-20"
+						: "bg-white text-primary border-2 border-primary hover:scale-110 z-10"
+				}`;
+				el.setAttribute("aria-label", `Parada ${i + 1}: ${stop.title}`);
+				el.innerHTML = `<span>0${i + 1}</span>`;
+				el.addEventListener("click", () => {
+					win.__mlSelectStopFromMap?.(i);
+				});
+
+				const marker = new mapboxgl.Marker({ element: el })
+					.setLngLat(stop.coordinates)
+					.addTo(map);
+
+				markers.push(marker);
+			});
+		});
+
+		function animateVehicleToTarget(fromIdx: number, toIdx: number) {
+			if (vehicleAnimId !== null) {
+				cancelAnimationFrame(vehicleAnimId);
+				vehicleAnimId = null;
+			}
+
+			if (!vehicleMarker || !mapInstance) return;
+
+			if (fromIdx === toIdx) {
+				currentVehicleRoadIdx = toIdx;
+				vehicleMarker.setLngLat(routeCoordinates[toIdx]);
+				return;
+			}
+
+			const isForward = toIdx > fromIdx;
+			const pathIndices: number[] = [];
+			if (isForward) {
+				for (let i = fromIdx; i <= toIdx; i++) pathIndices.push(i);
+			} else {
+				for (let i = fromIdx; i >= toIdx; i--) pathIndices.push(i);
+			}
+
+			// Duración adaptable entre 800ms y 2200ms
+			const duration = Math.min(2200, Math.max(700, pathIndices.length * 24));
+			const startTime = performance.now();
+			const vehicleSprite = vehicleMarker.getElement().querySelector(".vehicle-sprite") as HTMLElement | null;
+
+			function step(now: number) {
+				const elapsed = now - startTime;
+				const progress = Math.min(1, elapsed / duration);
+				// Easing suave (quad in-out)
+				const eased = progress < 0.5 ? 2 * progress * progress : 1 - Math.pow(-2 * progress + 2, 2) / 2;
+
+				const floatIdx = eased * (pathIndices.length - 1);
+				const curIdxInList = Math.min(pathIndices.length - 1, Math.floor(floatIdx));
+				const nextIdxInList = Math.min(pathIndices.length - 1, curIdxInList + 1);
+
+				const realRoadIdx = pathIndices[curIdxInList];
+				const nextRoadIdx = pathIndices[nextIdxInList];
+
+				const p1 = routeCoordinates[realRoadIdx];
+				const p2 = routeCoordinates[nextRoadIdx] || p1;
+
+				const localT = floatIdx - curIdxInList;
+				const currentCoord: [number, number] = [
+					p1[0] + (p2[0] - p1[0]) * localT,
+					p1[1] + (p2[1] - p1[1]) * localT,
+				];
+
+				vehicleMarker?.setLngLat(currentCoord);
+
+				// Rotar vehículo en la dirección de marcha
+				if (vehicleSprite && (Math.abs(p1[0] - p2[0]) > 0.00001 || Math.abs(p1[1] - p2[1]) > 0.00001)) {
+					const heading = computeBearing(p1, p2);
+					vehicleSprite.style.transform = `rotate(${heading}deg)`;
+				}
+
+				// Trazar línea de progreso activa al compás del vehículo
+				const activeSource = mapInstance?.getSource("route-active-line") as mapboxgl.GeoJSONSource | undefined;
+				if (activeSource) {
+					const lineLimit = isForward ? realRoadIdx : toIdx;
+					const currentSlice = routeCoordinates.slice(0, Math.max(2, lineLimit + 1));
+					if (isForward && (Math.abs(p1[0] - currentCoord[0]) > 0.00001 || Math.abs(p1[1] - currentCoord[1]) > 0.00001)) {
+						currentSlice.push(currentCoord);
+					}
+					activeSource.setData({
+						type: "Feature",
+						properties: {},
+						geometry: {
+							type: "LineString",
+							coordinates: currentSlice,
+						},
+					});
+				}
+
+				if (progress < 1) {
+					vehicleAnimId = requestAnimationFrame(step);
+				} else {
+					currentVehicleRoadIdx = toIdx;
+					vehicleMarker?.setLngLat(routeCoordinates[toIdx]);
+					vehicleAnimId = null;
+
+					// Asegurar datos finales limpios
+					if (activeSource) {
+						activeSource.setData({
+							type: "Feature",
+							properties: {},
+							geometry: {
+								type: "LineString",
+								coordinates: routeCoordinates.slice(0, Math.max(2, toIdx + 1)),
+							},
+						});
+					}
+				}
+			}
+
+			vehicleAnimId = requestAnimationFrame(step);
+		}
+
+		win.__mlFlyToStop = (index: number) => {
+			const stop = stops[index];
+			if (!stop) return;
+
+			// 1. Actualizar estado visual de los marcadores
+			markers.forEach((m, i) => {
+				const el = m.getElement();
+				if (i === index) {
+					el.className = "ml-marker-node w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shadow-xl scale-125 ring-4 ring-red-600/25 bg-primary text-white z-20 cursor-pointer";
+				} else if (i < index) {
+					// Paradas ya recorridas
+					el.className = "ml-marker-node w-7 h-7 rounded-full flex items-center justify-center font-bold text-[11px] shadow-md bg-gray-100 text-gray-700 border border-gray-300 z-10 cursor-pointer";
+				} else {
+					// Paradas pendientes
+					el.className = "ml-marker-node w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shadow-md bg-white text-primary border-2 border-primary hover:scale-110 z-10 cursor-pointer";
+				}
+				el.setAttribute("aria-current", i === index ? "step" : "false");
+			});
+
+			// 2. Animar el vehículo y la carretera hasta el punto exacto de la parada
+			const targetIdx = (stopIndices && stopIndices[index] !== undefined)
+				? stopIndices[index]
+				: (index === stops.length - 1 ? routeCoordinates.length - 1 : 0);
+
+			animateVehicleToTarget(currentVehicleRoadIdx, targetIdx);
+
+			// 3. Volar suavemente con la cámara
+			map.flyTo({
+				center: stop.coordinates,
+				zoom: stop.zoom,
+				pitch: stop.pitch,
+				bearing: stop.bearing,
+				speed: 0.95,
+				curve: 1.4,
+				essential: true,
+			});
+		};
+	}
+
+	initMapLibre();
+</script>

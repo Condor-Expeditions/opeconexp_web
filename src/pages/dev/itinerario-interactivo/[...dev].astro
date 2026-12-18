@@ -1,0 +1,255 @@
+---
+import type { GetStaticPaths } from "astro";
+import {
+	demoRoadStopIndices,
+	demoRouteCoordinates,
+	demoTourInfo,
+	getResolvedDemoStops,
+} from "@/data/tours/demo-interactive-itinerary";
+import MapLibreViewer from "../../../components/dev-itinerary/MapLibreViewer.astro";
+import Layout from "../../../layouts/Layout.astro";
+
+// 1. RESTRICCIÓN ESTRICTA DE ENTORNO:
+// En producción, `getStaticPaths` devuelve un arreglo vacío [], por lo que Astro
+// NUNCA generará este archivo HTML en el directorio 'dist' ni en el bundle final.
+export const getStaticPaths = (() => {
+	if (!import.meta.env.DEV) {
+		return [];
+	}
+	return [{ params: { dev: undefined } }];
+}) satisfies GetStaticPaths;
+
+// 2. Guardia adicional de respuesta HTTP 404
+if (!import.meta.env.DEV) {
+	return new Response("Not Found", { status: 404, statusText: "Not Found" });
+}
+
+const stops = getResolvedDemoStops();
+---
+
+<Layout
+	title="[DEV] Itinerario interactivo · Cajas al Descubierto"
+	description="Explora el recorrido de Cajas al Descubierto, parada a parada."
+	viewTransition={false}
+>
+	<main class="itinerary-page min-h-screen bg-white pb-16 text-black">
+		<div class="mx-auto max-w-[1440px] px-5 pt-32 sm:px-8 sm:pt-36 lg:px-12">
+			<a href="/tours" class="itinerary-back-link">
+				<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+					<path d="M19 12H5m7 7-7-7 7-7" />
+				</svg>
+				Volver a tours
+			</a>
+
+			<header class="itinerary-hero">
+				<div class="itinerary-eyebrow">
+					<span aria-hidden="true"></span>
+					<span>Cuenca, Ecuador · Naturaleza</span>
+					<span class="itinerary-dev-badge">Solo desarrollo</span>
+				</div>
+				<div class="itinerary-hero-content">
+					<h1>La ruta, <em>parada a parada.</em></h1>
+					<div class="itinerary-intro">
+						<p>
+							Recorre <strong>{demoTourInfo.title}</strong> y descubre el camino hacia las lagunas del Cajas, con {stops.length} paradas del itinerario.
+						</p>
+						<div class="itinerary-facts" aria-label="Datos del recorrido">
+							<span>{demoTourInfo.totalDuration}</span>
+							<span>{demoTourInfo.maxAltitude}</span>
+						</div>
+					</div>
+				</div>
+			</header>
+
+			<section class="itinerary-map-section" aria-label="Mapa interactivo del recorrido">
+				<div class="itinerary-map-heading">
+					<div>
+						<p class="itinerary-map-kicker">El recorrido</p>
+						<p>Una vista interactiva del camino y sus paradas.</p>
+					</div>
+					<p class="itinerary-map-hint">Usa «Simular viaje» o selecciona una parada para explorar.</p>
+				</div>
+				<MapLibreViewer
+					stops={stops}
+					routeCoordinates={demoRouteCoordinates}
+					stopIndices={demoRoadStopIndices}
+				/>
+			</section>
+		</div>
+	</main>
+</Layout>
+
+<style>
+	.itinerary-page {
+		font-family: var(--font-family-sans);
+	}
+
+	.itinerary-back-link {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.55rem;
+		min-height: 2.75rem;
+		color: var(--color-muted-foreground);
+		font-size: 0.78rem;
+		transition: color 180ms ease;
+	}
+
+	.itinerary-back-link:hover {
+		color: var(--color-rojo);
+	}
+
+	.itinerary-back-link svg {
+		width: 1rem;
+		height: 1rem;
+	}
+
+	.itinerary-hero {
+		padding-block: 2rem 2.5rem;
+		border-bottom: 1px solid var(--color-border);
+	}
+
+	.itinerary-eyebrow {
+		display: flex;
+		align-items: center;
+		gap: 0.7rem;
+		font-size: 0.68rem;
+		font-weight: 500;
+		letter-spacing: 0.16em;
+		text-transform: uppercase;
+	}
+
+	.itinerary-eyebrow > span:first-child {
+		width: 0.45rem;
+		height: 0.45rem;
+		border-radius: 50%;
+		background: var(--color-rojo);
+	}
+
+	.itinerary-dev-badge {
+		margin-left: auto;
+		padding: 0.35rem 0.6rem;
+		border: 1px solid var(--color-border);
+		border-radius: 999px;
+		color: var(--color-muted);
+		font-size: 0.6rem;
+		letter-spacing: 0.08em;
+	}
+
+	.itinerary-hero-content {
+		display: grid;
+		grid-template-columns: minmax(0, 1.5fr) minmax(16rem, 0.7fr);
+		align-items: end;
+		gap: 3rem;
+		margin-top: 1.5rem;
+	}
+
+	.itinerary-hero h1 {
+		max-width: 13ch;
+		font-size: clamp(2.7rem, 5.3vw, 5.25rem);
+		font-weight: 400;
+		letter-spacing: -0.055em;
+		line-height: 1.08;
+		text-wrap: balance;
+	}
+
+	.itinerary-hero h1 em {
+		color: var(--color-rojo);
+		font-family: var(--font-family-display);
+		font-size: 0.95em;
+		font-style: normal;
+		letter-spacing: -0.035em;
+	}
+
+	.itinerary-intro {
+		max-width: 38ch;
+		padding-bottom: 0.35rem;
+	}
+
+	.itinerary-intro > p {
+		color: var(--color-muted-foreground);
+		font-size: 0.9rem;
+		line-height: 1.8;
+	}
+
+	.itinerary-intro strong {
+		color: var(--color-foreground);
+		font-weight: 500;
+	}
+
+	.itinerary-facts {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1.25rem;
+		margin-top: 1rem;
+		color: var(--color-muted);
+		font-size: 0.72rem;
+	}
+
+	.itinerary-facts span + span {
+		padding-left: 1.25rem;
+		border-left: 1px solid var(--color-border);
+	}
+
+	.itinerary-map-section {
+		padding-top: 1.75rem;
+	}
+
+	.itinerary-map-heading {
+		display: flex;
+		align-items: end;
+		justify-content: space-between;
+		gap: 1rem;
+		padding-bottom: 1rem;
+	}
+
+	.itinerary-map-heading > div > p:last-child {
+		margin-top: 0.25rem;
+		color: var(--color-muted-foreground);
+		font-size: 0.8rem;
+	}
+
+	.itinerary-map-kicker {
+		font-size: 0.68rem;
+		font-weight: 500;
+		letter-spacing: 0.13em;
+		text-transform: uppercase;
+	}
+
+	.itinerary-map-hint {
+		color: var(--color-muted);
+		font-size: 0.72rem;
+		text-align: right;
+	}
+
+	.itinerary-page :is(a, button, select):focus-visible {
+		outline: 2px solid var(--color-rojo);
+		outline-offset: 3px;
+	}
+
+	@media (max-width: 767px) {
+		.itinerary-hero {
+			padding-block: 1.5rem 2rem;
+		}
+
+		.itinerary-hero-content {
+			grid-template-columns: 1fr;
+			gap: 1rem;
+			margin-top: 1rem;
+		}
+
+		.itinerary-hero h1 {
+			max-width: 12ch;
+			font-size: clamp(2.6rem, 10vw, 4rem);
+		}
+
+		.itinerary-map-heading {
+			align-items: start;
+			flex-direction: column;
+			gap: 0.5rem;
+		}
+
+		.itinerary-map-hint {
+			text-align: left;
+		}
+	}
+</style>
